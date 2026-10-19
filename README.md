@@ -720,3 +720,19 @@ Keep-Alive: timeout=5
 
 [{"id":1,"nome":"Harpia","descricao":"Plataforma de gestao de pessoas e operacoes internas, com funcionarios, tarefas, solicitacoes, onboarding, offboarding e recursos de IA.","tecnologias":"Next.js, TypeScript, Tailwind CSS, Prisma e PostgreSQL","link_github":"https://github.com/macielhgustavo/harpia","ano":2026},{"id":2,"nome":"Portfólio Angular","descricao":"Portfólio da disciplina Desenvolvimento Web II com catálogo, contato e gestão de projetos.","tecnologias":"Angular, TypeScript, Node.js, Express, MariaDB","link_github":"https://github.com/macielgustavo80/portfolio-angular","ano":2026},{"id":3,"nome":"Desenvolvimento Web II","descricao":"Repositório de atividades da disciplina Desenvolvimento Web II.","tecnologias":"HTML, CSS, JavaScript","link_github":"https://github.com/macielgustavo80/2026-DWII","ano":2026}]
 ```
+
+### Aula 24: a tranca
+
+Quem escreve precisa de um token. Antes do primeiro uso, crie a tabela e o dono:
+
+    sudo mariadb dwii_db < sql/usuarios.sql
+    cd api-node
+    npm install
+    node criar-usuario.js dono@portfolio.dev portfolio2026
+
+Login e escrita com o token:
+
+    curl -i -X POST http://localhost:3000/api/login -H "Content-Type: application/json" -d '{"email":"dono@portfolio.dev","senha":"portfolio2026"}'
+    curl -i -X POST http://localhost:3000/api/projetos -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d '{"nome":"Projeto com tranca","ano":2026}'
+    curl -i -X PUT http://localhost:3000/api/projetos/8 -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d '{"nome":"Projeto com tranca (editado)","ano":2026}'
+
