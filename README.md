@@ -260,7 +260,7 @@ Os requisitos de código dos níveis A das aulas 21–23 estão implementados.
 O ciclo HTTP foi verificado com banco real e a compilação Angular passou;
 a interação da gestão na aba Network do navegador não foi inspecionada nesta
 execução. A abertura da porta pública e o teste no celular dependem do seu
-Codespace. Login e JWT pertencem à Aula 24, que não está nos materiais enviados.
+Codespace. A autenticação com login e JWT está descrita na seção da Aula 24.
 
 ### Curls e respostas reais
 
@@ -723,16 +723,66 @@ Keep-Alive: timeout=5
 
 ### Aula 24: a tranca
 
-Quem escreve precisa de um token. Antes do primeiro uso, crie a tabela e o dono:
+A senha é armazenada como hash bcrypt. O login devolve um token com validade de duas horas.
+POST, PUT e DELETE de projetos exigem `Authorization: Bearer` com esse token.
+As leituras públicas continuam disponíveis; a listagem com `?todos=1` exige login.
 
-    sudo mariadb dwii_db < sql/usuarios.sql
-    cd api-node
-    npm install
-    node criar-usuario.js dono@portfolio.dev portfolio2026
+Para criar a tabela e o usuário de Gustavo Maciel, na raiz do repositório:
 
-Login e escrita com o token:
+```bash
+sudo mariadb dwii_db < sql/usuarios.sql
+cd api-node
+npm install
+read -rp 'Email de acesso de Gustavo Maciel: ' EMAIL_GUSTAVO
+read -rsp 'Senha para o acesso de Gustavo Maciel: ' SENHA_GUSTAVO; echo
+node criar-usuario.js "$EMAIL_GUSTAVO" "$SENHA_GUSTAVO"
+unset SENHA_GUSTAVO EMAIL_GUSTAVO
+npm start
+```
 
-    curl -i -X POST http://localhost:3000/api/login -H "Content-Type: application/json" -d '{"email":"dono@portfolio.dev","senha":"portfolio2026"}'
-    curl -i -X POST http://localhost:3000/api/projetos -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d '{"nome":"Projeto com tranca","ano":2026}'
-    curl -i -X PUT http://localhost:3000/api/projetos/8 -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d '{"nome":"Projeto com tranca (editado)","ano":2026}'
+A senha é escolhida no terminal e não é salva no repositório. Sem `JWT_SECRET`,
+a API gera uma chave aleatória ao iniciar; nesse caso, reiniciar invalida os tokens.
+Para manter a chave entre reinícios, defina `JWT_SECRET` no ambiente antes de iniciar.
 
+Com a API ligada, em outro terminal, faça login e guarde o token:
+
+```bash
+read -rp 'Email de acesso de Gustavo Maciel: ' EMAIL_GUSTAVO
+read -rsp 'Senha de Gustavo Maciel: ' SENHA_GUSTAVO; echo
+TOKEN=$(EMAIL_GUSTAVO="$EMAIL_GUSTAVO" SENHA_GUSTAVO="$SENHA_GUSTAVO" node -e 'process.stdout.write(JSON.stringify({email:process.env.EMAIL_GUSTAVO,senha:process.env.SENHA_GUSTAVO}))' | curl -fsS http://localhost:3000/api/login -H 'Content-Type: application/json' --data-binary @- | node -e 'let texto="";process.stdin.on("data",p=>texto+=p);process.stdin.on("end",()=>process.stdout.write(JSON.parse(texto).token))')
+unset SENHA_GUSTAVO EMAIL_GUSTAVO
+curl -i http://localhost:3000/api/projetos?todos=1 -H "Authorization: Bearer $TOKEN"
+```
+
+`npm test` dentro de `api-node` verifica login, token ausente, inválido e expirado,
+bloqueio das três rotas de escrita e manutenção das leituras públicas usando um banco simulado.
+
+### Aula 25: Portfólio em React
+
+Portfólio de Gustavo Maciel em React com Vite. Para rodar, na raiz do repositório:
+
+```bash
+cd portfolio-react
+npm install
+npm run dev
+```
+
+Abra `http://localhost:5173` ou a porta 5173 na aba PORTS do Codespace.
+Esta aula usa dados nas props e funciona sem ligar a API. Os quatro links do menu
+ficam com `href="#"`, conforme a aula; a navegação por rotas será feita na Aula 28.
+
+O nível B do checkpoint está implementado:
+
+- `portfolio-react/src/Cabecalho.jsx`: nome de Gustavo Maciel e quatro links.
+- `portfolio-react/src/CardProjeto.jsx`: recebe os cinco campos por props e só mostra o link quando `link_github` existe.
+- `portfolio-react/src/App.jsx`: três cards com Harpia, Portfólio Angular e Desenvolvimento Web II, já registrados neste repositório.
+- `portfolio-react/src/Rodape.jsx`: nome, curso, IFPR e ano.
+- `portfolio-react/src/index.css`: barra azul, cards e rodapé, com ajuste para telas estreitas.
+
+Para conferir a compilação e o código:
+
+```bash
+cd portfolio-react
+npm run build
+npm run lint
+```
