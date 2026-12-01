@@ -19,3 +19,18 @@ button { background-color: #3b579d; color: #ffffff; border: 0; border-radius: 8p
 .aviso { color: #2e7d32; font-weight: bold; }
 .erro { color: #b91c1c; font-weight: bold; }
 .catalogo { margin-top: 32px; }
+.gestao, .contato, .catalogo { background: #ffffff; border: 1px solid #d9dee8; border-radius: 12px; padding: 20px; }
+.gestao-titulo { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.gestao-titulo h2, .form-projeto h3, .lista-gestao h3 { margin-top: 0; }
+.form-projeto, .lista-gestao { margin-top: 24px; }
+.acoes-formulario, .acoes-gestao { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.botao-secundario { background: #e7ebf4; color: #243b70; }
+.botao-perigo { background: #a72525; }
+.itens-gestao { list-style: none; padding: 0; margin: 0; }
+.itens-gestao li { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 12px 0; border-top: 1px solid #e5e7eb; }
+.itens-gestao small { color: #6b7280; }
+button:disabled { opacity: .65; cursor: wait; }
+@media (max-width: 520px) {
+  .gestao, .contato, .catalogo { padding: 16px; }
+  .itens-gestao li { align-items: flex-start; flex-direction: column; }
+}

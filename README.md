@@ -786,3 +786,84 @@ cd portfolio-react
 npm run build
 npm run lint
 ```
+
+### Aulas 26–28: estado, API, rotas e gestão em React
+
+#### Como rodar do zero no Codespace
+
+1. Inicie o MariaDB e, somente se o banco ainda não existir, crie as tabelas e os dados:
+
+   ```bash
+   sudo service mariadb start
+   sudo mariadb < sql/setup.sql
+   sudo mariadb dwii_db < sql/usuarios.sql
+   ```
+
+   O usuário `dwii_user` precisa ter acesso ao banco `dwii_db`. Se ainda não foi criado, crie-o no MariaDB e conceda os privilégios. Use a senha que você definiu para esse usuário.
+
+2. Em um terminal, instale e inicie a API. Informe a senha do banco quando o terminal pedir:
+
+   ```bash
+   cd api-node
+   npm install
+   read -rsp 'Senha do MariaDB para dwii_user: ' DB_PASSWORD; echo
+   DB_PASSWORD="$DB_PASSWORD" npm start
+   ```
+
+3. No painel **PORTS**, marque a porta **3000** como **Public**. Copie o endereço encaminhado e coloque-o, sem a barra final, em `portfolio-react/src/api.js`.
+
+4. Em outro terminal, instale e inicie o front:
+
+   ```bash
+   cd portfolio-react
+   npm install
+   npm run dev
+   ```
+
+5. Marque a porta **5173** como **Public** e abra o endereço encaminhado. A raiz `/` mostra o portfólio; `/gestao` abre o login e a administração; outros caminhos mostram a tela de endereço não encontrado.
+
+Para criar a conta da gestão, primeiro confirme que a tabela `usuarios` foi criada no passo 1. Em `api-node`, informe e-mail e senha no terminal. As variáveis evitam colocar a senha como argumento do comando:
+
+```bash
+read -rp 'E-mail de acesso: ' EMAIL_GESTAO
+read -rsp 'Senha da conta de gestão: ' SENHA_GESTAO; echo
+read -rsp 'Senha do MariaDB para dwii_user: ' DB_PASSWORD; echo
+NEW_USER_EMAIL="$EMAIL_GESTAO" NEW_USER_PASSWORD="$SENHA_GESTAO" DB_PASSWORD="$DB_PASSWORD" node criar-usuario.js
+unset EMAIL_GESTAO SENHA_GESTAO DB_PASSWORD
+```
+
+A senha da conta é armazenada pela API como hash bcrypt. Ela não deve ser colocada no código nem no README.
+
+#### Telas e pedidos à API
+
+| Tela | Pedido à API | Precisa de token? |
+| --- | --- | --- |
+| Início (`/`) | `GET /api/projetos` e `GET /api/tecnologias` | Não |
+| Gestão (`/gestao`), login | `POST /api/login` | Não |
+| Gestão, lista | `GET /api/projetos?todos=1` | Sim |
+| Gestão, cadastro | `POST /api/projetos` | Sim |
+| Gestão, edição | `PUT /api/projetos/:id` | Sim |
+| Gestão, exclusão | `DELETE /api/projetos/:id` | Sim |
+| Contato | O formulário só mostra uma confirmação local | Não |
+
+Projetos e tecnologias são buscados com `fetch` dentro de `useEffect` com `[]`. As respostas HTTP são verificadas com `resposta.ok`. As telas mostram carregamento, erro e mensagem própria para lista vazia. O endereço-base da API fica centralizado em `portfolio-react/src/api.js`. A gestão usa os cinco campos do projeto, atualiza a lista após salvar ou excluir e manda o token Bearer. Se uma operação protegida recebe 401, o front apaga o token e volta ao login com um aviso.
+
+#### O que este front ainda não faz
+
+- O formulário de contato não envia os dados à API; a confirmação é apenas local.
+- O token não é renovado automaticamente; depois de duas horas, é necessário entrar novamente.
+
+#### Por que esconder a tela não protege os dados
+
+Esconder a página só muda o que o navegador mostra. A API ainda precisa conferir o token em cada operação protegida. Sem essa conferência, alguém poderia chamar os endereços da API por fora do site. A senha da conta fica como hash no banco, não no código.
+
+#### Quatro commits das Aulas 25 a 28
+
+Para o histórico exigido na rubrica, mantenha um commit por aula, com mensagens que expliquem o conteúdo:
+
+1. `Aula 25: cria portfólio React com cards`
+2. `Aula 26: adiciona estado e formulário de contato`
+3. `Aula 27: busca projetos e tecnologias da API`
+4. `Aula 28: adiciona rotas e gestão autenticada`
+
+Confira antes do push se `node_modules`, arquivos `.env` e senhas não foram incluídos no Git.
