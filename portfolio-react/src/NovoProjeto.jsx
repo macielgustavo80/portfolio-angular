@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import API from './api.js';
+import { API_INDISPONIVEL, buscarNaApi, lerJson } from './api.js';
 
 const ANO_ATUAL = new Date().getFullYear();
 
@@ -33,8 +33,8 @@ function FormularioProjeto({ token, projeto, onSalvo, onCancelar, onUnauthorized
     };
 
     try {
-      const resposta = await fetch(
-        API + '/api/projetos' + (editando ? '/' + projeto.id : ''),
+      const resposta = await buscarNaApi(
+        '/api/projetos' + (editando ? '/' + projeto.id : ''),
         {
           method: editando ? 'PUT' : 'POST',
           headers: {
@@ -44,12 +44,16 @@ function FormularioProjeto({ token, projeto, onSalvo, onCancelar, onUnauthorized
           body: JSON.stringify(dadosProjeto),
         },
       );
-      const dados = await resposta.json();
+      const dados = await lerJson(resposta);
       if (resposta.status === 401) {
         onUnauthorized();
         return;
       }
-      if (!resposta.ok) throw new Error(dados.erro || 'a API respondeu ' + resposta.status);
+      if (!resposta.ok) throw new Error(dados.erro || API_INDISPONIVEL);
+      const confirmado = editando
+        ? resposta.status === 200 && typeof dados.mensagem === 'string'
+        : resposta.status === 201 && Number.isInteger(dados.id);
+      if (!confirmado) throw new Error(API_INDISPONIVEL);
       setAviso(editando ? 'Projeto atualizado.' : 'Projeto ' + dados.id + ' cadastrado.');
       if (!editando) {
         setNome('');

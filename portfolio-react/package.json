@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "publicar": "vite build --base=/portfolio-angular/ --outDir ../docs --emptyOutDir && node scripts/publicar.js",
     "lint": "oxlint",
     "preview": "vite preview"
   },

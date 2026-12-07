@@ -1,34 +1,16 @@
-import { useEffect, useState } from 'react';
-import API from './api.js';
+import useListaPublica from './useListaPublica.js';
 
 function Catalogo() {
-  const [tecnologias, setTecnologias] = useState([]);
-  const [carregando, setCarregando] = useState(true);
-  const [erro, setErro] = useState('');
-
-  async function buscarTecnologias() {
-    try {
-      const resposta = await fetch(API + '/api/tecnologias');
-      if (!resposta.ok) throw new Error('a API respondeu ' + resposta.status);
-      const dados = await resposta.json();
-      setTecnologias(dados);
-    } catch (falha) {
-      setErro('Não deu para carregar as tecnologias: ' + falha.message);
-    } finally {
-      setCarregando(false);
-    }
-  }
-
-  useEffect(() => {
-    buscarTecnologias();
-  }, []);
+  const lista = useListaPublica('tecnologias');
+  const tecnologias = lista?.dados ?? [];
 
   return (
     <section className="catalogo">
       <h2>Catálogo de tecnologias</h2>
-      {carregando && <p>Carregando tecnologias...</p>}
-      {erro && <p className="erro">{erro}</p>}
-      {!carregando && !erro && tecnologias.length === 0 && <p>Nenhuma tecnologia cadastrada.</p>}
+      {!lista && <p role="status">Carregando tecnologias...</p>}
+      {lista?.origem === 'copia' && <p className="nota-reserva" role="status">Exibindo uma cópia de reserva do catálogo.</p>}
+      {lista?.origem === 'erro' && <p className="erro" role="alert">Não foi possível carregar o catálogo. Tente novamente mais tarde.</p>}
+      {lista && lista.origem !== 'erro' && tecnologias.length === 0 && <p>Nenhuma tecnologia cadastrada.</p>}
       <ul>
         {tecnologias.map((t) => (
           <li key={t.id}>{t.nome} · {t.categoria}</li>

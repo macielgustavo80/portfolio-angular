@@ -19,6 +19,7 @@ button { background-color: #3b579d; color: #ffffff; border: 0; border-radius: 8p
 .aviso { color: #2e7d32; font-weight: bold; }
 .erro { color: #b91c1c; font-weight: bold; }
 .catalogo { margin-top: 32px; }
+.nota-reserva { color: #4b5563; font-size: 14px; }
 .gestao, .contato, .catalogo { background: #ffffff; border: 1px solid #d9dee8; border-radius: 12px; padding: 20px; }
 .gestao-titulo { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .gestao-titulo h2, .form-projeto h3, .lista-gestao h3 { margin-top: 0; }

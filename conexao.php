@@ -4,7 +4,7 @@
 $host = 'localhost';
 $db = 'dwii_db';
 $user = 'dwii_user';
-$pass = 'dwii2026';
+$pass = getenv('DB_PASSWORD');
 $charset = 'utf8mb4';
 
 $dsn = "mysql:host=$host; dbname=$db; charset=$charset";

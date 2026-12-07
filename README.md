@@ -867,3 +867,94 @@ Para o histórico exigido na rubrica, mantenha um commit por aula, com mensagens
 4. `Aula 28: adiciona rotas e gestão autenticada`
 
 Confira antes do push se `node_modules`, arquivos `.env` e senhas não foram incluídos no Git.
+
+## Aula 29 — Entrega C: O Portfólio Publicado
+
+- Repositório público: [macielgustavo80/portfolio-angular](https://github.com/macielgustavo80/portfolio-angular).
+- Endereço do GitHub Pages: [macielgustavo80.github.io/portfolio-angular/](https://macielgustavo80.github.io/portfolio-angular/).
+- O frontend publicado está em `portfolio-react/`. O Angular original está em `portfolio-angular/`.
+- O backend atual está em `api-node/` (Node.js e Express). A API PHP das aulas anteriores está em `api/`.
+- O MariaDB usa os scripts `sql/setup.sql` (esquema e dados iniciais) e `sql/usuarios.sql` (contas da gestão).
+
+### Executar localmente
+
+1. Inicie o MariaDB. Se o banco ainda não existir, execute os scripts abaixo na raiz do repositório. Crie o usuário do banco como explicado em [Configuração do banco](#configuração-do-banco).
+
+   ```bash
+   sudo service mariadb start
+   sudo mariadb < sql/setup.sql
+   sudo mariadb dwii_db < sql/usuarios.sql
+   ```
+
+2. Em um terminal, instale as dependências da API e exporte a senha do banco antes de iniciá-la. Para cadastrar uma conta da gestão, use as variáveis `NEW_USER_EMAIL` e `NEW_USER_PASSWORD` conforme a Aula 28.
+
+   ```bash
+   cd api-node
+   npm ci
+   read -rsp 'Senha do MariaDB: ' DB_PASSWORD && printf '\n'
+   export DB_PASSWORD
+   npm start
+   ```
+
+3. Em outro terminal, a partir da raiz, configure e inicie o React. Abra `http://localhost:5173/`.
+
+   ```bash
+   cd portfolio-react
+   npm ci
+   cp .env.example .env
+   npm run dev
+   ```
+
+### Variáveis de ambiente
+
+| Variável | Onde configurar | Uso |
+| --- | --- | --- |
+| `VITE_API_URL` | `portfolio-react/.env` em desenvolvimento | URL base da API, sem `/api`. O exemplo usa `http://localhost:3000`. No Codespace, use a URL HTTPS da porta pública 3000. |
+| `VITE_API_URL` | `portfolio-react/.env.production.local` para personalizar a publicação | Substitui o endereço público padrão de `.env.production`. Deixe vazio para iniciar diretamente pelas cópias. O Vite incorpora o endereço com `import.meta.env` na hora do build. |
+| `DB_PASSWORD`, `DB_USER`, `DB_NAME`, `DB_SOCKET` | Ambiente da API Node | Senha e configuração do MariaDB. Para TCP, use `DB_HOST` e, se necessário, `DB_PORT`. |
+| `JWT_SECRET`, `PORT` | Ambiente da API Node | Segredo do token e porta HTTP. Sem `JWT_SECRET`, a API gera outra chave a cada início. |
+
+O prefixo `VITE_` torna o valor público no JavaScript. Guarde senhas e segredos apenas no ambiente do servidor. Ao iniciar a API PHP histórica, forneça também `DB_PASSWORD` ao processo PHP.
+
+### Publicar novamente
+
+Na raiz do repositório, com o ambiente de produção já configurado:
+
+```bash
+cd portfolio-react
+npm ci
+npm run publicar
+cd ..
+git add docs
+git commit -m "chore: atualiza publicação do portfólio"
+git push origin main
+```
+
+Se houver alterações nos fontes ou nas cópias, inclua esses arquivos no mesmo commit. Na primeira publicação, em **Settings → Pages**, selecione **Deploy from a branch**, **main**, **/docs** e salve. Confirme o resultado da implantação em **Actions**. O script prepara `docs/index.html`, `docs/gestao/index.html`, `docs/404.html`, os recursos estáticos e as cópias JSON.
+
+Antes de apresentar, abra o endereço do Pages em uma janela anônima. Confira projetos, catálogo, acesso direto e recarga de `/portfolio-angular/gestao/` e um caminho inexistente. Para demonstrar a gestão, ligue o MariaDB e a API, deixe pública a porta 3000 do Codespace e confirme que a URL do build responde aos dois endpoints públicos. Para demonstrar as cópias, teste com a API desligada.
+
+### Comportamento com e sem API
+
+| Recurso | Com API disponível | Com API indisponível |
+| --- | --- | --- |
+| Projetos | Mostra os projetos publicados retornados pela API, inclusive o estado de lista vazia. | Mostra `public/dados/projetos.json` com um aviso discreto. Se a cópia falhar, mostra uma mensagem em português. |
+| Catálogo | Mostra as tecnologias da API e indica o carregamento e a lista vazia. | Mostra `public/dados/tecnologias.json` com aviso. Se a cópia falhar, mostra o erro sem manter o carregamento aberto. |
+| Gestão | Permite login e cadastro, edição e exclusão com token, confirmados pela API. | Mostra a indisponibilidade em português. As operações dependem de confirmação da API para exibir sucesso. |
+| Páginas e arquivos estáticos | O GitHub Pages serve a navegação, a página desconhecida e os recursos estáticos. | A navegação e os recursos continuam disponíveis no Pages com o Codespace desligado. |
+
+As cópias em `portfolio-react/public/dados/` foram exportadas dos endpoints públicos da API Node com o MariaDB inicializado pelo `sql/setup.sql`. Elas contêm três projetos publicados e seis tecnologias ativas.
+
+### Dados dinâmicos e alterações no código
+
+O navegador consulta a API quando carrega os projetos. Se um projeto for publicado no banco, a próxima consulta já recebe o dado novo. O CSS faz parte dos arquivos do build, por isso uma alteração de estilo só chega ao Pages depois de gerar e publicar os arquivos novamente.
+
+### Autoavaliação da Entrega C
+
+| Critérios da atividade | Evidências |
+| --- | --- |
+| C — Publicação e rotas | `portfolio-react/package.json` define o script `publicar`, `src/main.jsx` aplica o caminho base e `scripts/publicar.js` gera os arquivos de rotas em `docs/`. O HTML traz título e idioma. A publicação é confirmada pelo acesso anônimo à URL do Pages. |
+| B — Projetos e ambiente | `public/dados/projetos.json` contém os projetos públicos do banco. `src/api.js`, `.env.example` e `src/useListaPublica.js` mostram a configuração, a prioridade da API e a cópia. Esta seção documenta os dois modos. |
+| A — Catálogo, gestão e acabamento | `public/dados/tecnologias.json` e `src/Catalogo.jsx` cobrem os estados do catálogo. `src/Gestao.jsx` e `src/NovoProjeto.jsx` exibem indisponibilidade e exigem confirmação da API para gravações. `index.html` e `public/favicon.png` personalizam a aba e os metadados. |
+
+Conceito pretendido: **A**, com a confirmação da publicação e dos fluxos no endereço do Pages.
