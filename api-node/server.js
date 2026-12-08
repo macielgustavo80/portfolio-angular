@@ -44,6 +44,52 @@ function criarApp(banco = pool) {
     res.json(linhas[0]);
   });
 
+  function validarTecnologia(dados) {
+    const nome = typeof dados?.nome === 'string' ? dados.nome.trim() : '';
+    const categoria = typeof dados?.categoria === 'string' ? dados.categoria.trim() : '';
+    if (!nome || !categoria) return { erro: 'Informe o nome e a categoria da tecnologia.' };
+    if (nome.length > 100 || categoria.length > 50) return { erro: 'Nome ou categoria maior que o limite do campo.' };
+
+    const { descricao = null, ano_criacao = null, status = 'ativo' } = dados;
+    if (descricao !== null && (typeof descricao !== 'string' || Buffer.byteLength(descricao) > 65535)) {
+      return { erro: 'Descrição inválida.' };
+    }
+    if (ano_criacao !== null && (!Number.isInteger(ano_criacao) || ano_criacao < 1 || ano_criacao > 2147483647)) {
+      return { erro: 'Ano de criação inválido.' };
+    }
+    if (!['ativo', 'inativo'].includes(status)) return { erro: 'Status da tecnologia inválido.' };
+    return { valores: [nome, categoria, descricao, ano_criacao, status] };
+  }
+
+  function validarIdTecnologia(req, res, next) {
+    if (!/^\d+$/.test(req.params.id)) return res.status(400).json({ erro: 'ID da tecnologia inválido.' });
+    next();
+  }
+
+  app.post('/api/tecnologias', autenticar, async (req, res) => {
+    const dados = validarTecnologia(req.body);
+    if (dados.erro) return res.status(400).json({ erro: dados.erro });
+    const [resultado] = await banco.execute(
+      'INSERT INTO tecnologias (nome, categoria, descricao, ano_criacao, status) VALUES (?, ?, ?, ?, ?)', dados.valores);
+    res.status(201).json({ id: resultado.insertId });
+  });
+
+  app.put('/api/tecnologias/:id', autenticar, validarIdTecnologia, async (req, res) => {
+    const dados = validarTecnologia(req.body);
+    if (dados.erro) return res.status(400).json({ erro: dados.erro });
+    const [resultado] = await banco.execute(
+      'UPDATE tecnologias SET nome = ?, categoria = ?, descricao = ?, ano_criacao = ?, status = ? WHERE id = ?',
+      [...dados.valores, req.params.id]);
+    if (!resultado.affectedRows) return res.status(404).json({ erro: 'Tecnologia não encontrada.' });
+    res.json({ mensagem: 'Tecnologia atualizada.' });
+  });
+
+  app.delete('/api/tecnologias/:id', autenticar, validarIdTecnologia, async (req, res) => {
+    const [resultado] = await banco.execute('DELETE FROM tecnologias WHERE id = ?', [req.params.id]);
+    if (!resultado.affectedRows) return res.status(404).json({ erro: 'Tecnologia não encontrada.' });
+    res.status(204).end();
+  });
+
   function validar(dados) {
     if (!dados || typeof dados.nome !== 'string' || !dados.nome.trim()) {
       return { erro: 'Informe pelo menos o nome do projeto.' };

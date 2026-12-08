@@ -100,3 +100,61 @@ test('contrato HTTP, validação, CORS e isolamento de erros', async (t) => {
   falhar = false;
   assert.equal((await pedir('/projetos')).status, 200);
 });
+
+test('a escrita no catálogo exige JWT válido e usa valores parametrizados', async (t) => {
+  const comandos = [];
+  const banco = {
+    async execute(sql, valores) {
+      comandos.push({ sql, valores });
+      return [{ insertId: 7, affectedRows: valores.at(-1) === '99' ? 0 : 1 }];
+    },
+  };
+  const servidor = criarApp(banco).listen(0, '127.0.0.1');
+  await new Promise(resolve => servidor.once('listening', resolve));
+  t.after(() => new Promise(resolve => servidor.close(resolve)));
+
+  const url = `http://127.0.0.1:${servidor.address().port}/api/tecnologias`;
+  const token = jwt.sign({ id: 1 }, process.env.JWT_SECRET, { expiresIn: '2h' });
+  const expirado = jwt.sign({ id: 1 }, process.env.JWT_SECRET, { expiresIn: -1 });
+  const tecnologia = { nome: '  Express  ', categoria: '  Backend  ' };
+  const pedir = (caminho, method, dados, credencial) => fetch(url + caminho, {
+    method,
+    headers: {
+      'Content-Type': 'application/json',
+      ...(credencial ? { Authorization: 'Bearer ' + credencial } : {}),
+    },
+    body: dados === undefined ? undefined : JSON.stringify(dados),
+  });
+
+  for (const credencial of [undefined, 'inválido', expirado]) {
+    assert.equal((await pedir('', 'POST', tecnologia, credencial)).status, 401);
+    assert.equal((await pedir('/7', 'PUT', tecnologia, credencial)).status, 401);
+    assert.equal((await pedir('/7', 'DELETE', undefined, credencial)).status, 401);
+  }
+  assert.equal((await pedir('', 'POST', { nome: 'Express' }, token)).status, 400);
+  assert.equal((await pedir('', 'POST', { ...tecnologia, ano_criacao: 2020.5 }, token)).status, 400);
+  assert.equal((await pedir('/7', 'PUT', { ...tecnologia, status: 'publicado' }, token)).status, 400);
+  assert.equal((await pedir('/7abc', 'DELETE', undefined, token)).status, 400);
+  assert.equal(comandos.length, 0);
+
+  let resposta = await pedir('', 'POST', tecnologia, token);
+  assert.equal(resposta.status, 201);
+  assert.deepEqual(await resposta.json(), { id: 7 });
+  resposta = await pedir('/7', 'PUT', { ...tecnologia, ano_criacao: 2010, status: 'inativo' }, token);
+  assert.equal(resposta.status, 200);
+  assert.deepEqual(await resposta.json(), { mensagem: 'Tecnologia atualizada.' });
+  resposta = await pedir('/7', 'DELETE', undefined, token);
+  assert.equal(resposta.status, 204);
+  assert.equal(await resposta.text(), '');
+
+  assert.equal(comandos.length, 3);
+  assert.match(comandos[0].sql, /^INSERT INTO tecnologias .* VALUES \(\?, \?, \?, \?, \?\)$/);
+  assert.deepEqual(comandos[0].valores, ['Express', 'Backend', null, null, 'ativo']);
+  assert.match(comandos[1].sql, /^UPDATE tecnologias .* WHERE id = \?$/);
+  assert.deepEqual(comandos[1].valores, ['Express', 'Backend', null, 2010, 'inativo', '7']);
+  assert.equal(comandos[2].sql, 'DELETE FROM tecnologias WHERE id = ?');
+  assert.deepEqual(comandos[2].valores, ['7']);
+
+  assert.equal((await pedir('/99', 'PUT', tecnologia, token)).status, 404);
+  assert.equal((await pedir('/99', 'DELETE', undefined, token)).status, 404);
+});

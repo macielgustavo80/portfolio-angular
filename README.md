@@ -196,11 +196,17 @@ e opcionalmente `DB_PORT`. `PORT` altera a porta HTTP.
 | GET | `/api/projetos?todos=1` | 200, lista de gestão, com status e rascunhos |
 | GET | `/api/tecnologias` | 200, tecnologias ativas |
 | GET | `/api/tecnologias/:id` | 200, tecnologia ativa; 404 se ausente |
+| POST | `/api/tecnologias` | 201 com id; 400 para dados inválidos; exige Bearer |
+| PUT | `/api/tecnologias/:id` | 200; 400 para dados ou id inválido; 404 se ausente; exige Bearer |
+| DELETE | `/api/tecnologias/:id` | 204 sem corpo; 400 para id inválido; 404 se ausente; exige Bearer |
 | POST | `/api/projetos` | 201 com id; 400 para dados inválidos |
 | PUT | `/api/projetos/:id` | 200; 404 para id inexistente |
 | DELETE | `/api/projetos/:id` | 204 sem corpo; 404 na segunda exclusão |
 | OPTIONS | rotas da API | 204, cabeçalhos de CORS para o pré-voo |
 | POST | `/api/contato` | 201, contato gravado; 400 com erros por campo |
+
+As escritas em projetos e tecnologias exigem JWT. A consulta de projetos com
+`?todos=1` também é protegida.
 
 O POST aceita nome e ano, como no curl das aulas; descrição e tecnologias
 omitidas viram texto vazio, link ausente vira `null` e o status padrão é
@@ -263,6 +269,9 @@ execução. A abertura da porta pública e o teste no celular dependem do seu
 Codespace. A autenticação com login e JWT está descrita na seção da Aula 24.
 
 ### Curls e respostas reais
+
+Os primeiros exemplos registram as Aulas 21–23, antes da tranca da Aula 24.
+Os [sete curls da tranca](#sete-curls-da-tranca) registram o contrato atual.
 
 ```bash
 curl -sS -i -X GET http://localhost:3000/api/projetos
@@ -721,10 +730,110 @@ Keep-Alive: timeout=5
 [{"id":1,"nome":"Harpia","descricao":"Plataforma de gestao de pessoas e operacoes internas, com funcionarios, tarefas, solicitacoes, onboarding, offboarding e recursos de IA.","tecnologias":"Next.js, TypeScript, Tailwind CSS, Prisma e PostgreSQL","link_github":"https://github.com/macielhgustavo/harpia","ano":2026},{"id":2,"nome":"Portfólio Angular","descricao":"Portfólio da disciplina Desenvolvimento Web II com catálogo, contato e gestão de projetos.","tecnologias":"Angular, TypeScript, Node.js, Express, MariaDB","link_github":"https://github.com/macielgustavo80/portfolio-angular","ano":2026},{"id":3,"nome":"Desenvolvimento Web II","descricao":"Repositório de atividades da disciplina Desenvolvimento Web II.","tecnologias":"HTML, CSS, JavaScript","link_github":"https://github.com/macielgustavo80/2026-DWII","ano":2026}]
 ```
 
+#### Sete curls da tranca
+
+Executados em 08/12/2026 com Express e MariaDB isolado, inicializado pelos
+scripts `sql/setup.sql` e `sql/usuarios.sql`. Para repetir, crie uma conta de
+teste conforme a [Aula 24](#aula-24-a-tranca), inicie a API e ajuste `API` para
+o endereço usado. Os comandos usam `jq` para guardar o JWT e o id.
+
+```bash
+API=http://localhost:3000/api
+read -rp 'Email da conta de teste: ' EMAIL_TESTE
+read -rsp 'Senha da conta de teste: ' SENHA_TESTE
+printf '\n'
+RESPOSTA=$(mktemp)
+
+dados_login() {
+  EMAIL_TESTE="$EMAIL_TESTE" SENHA_TESTE="$1" node -p \
+    'JSON.stringify({email: process.env.EMAIL_TESTE, senha: process.env.SENHA_TESTE})'
+}
+
+# 1. Login correto
+dados_login "$SENHA_TESTE" | curl -sS "$API/login" \
+  -H 'Content-Type: application/json' --data-binary @- \
+  -o "$RESPOSTA" -w 'HTTP %{http_code}\n'
+TOKEN=$(jq -er '.token' "$RESPOSTA")
+jq -c '.token = "[omitido]"' "$RESPOSTA"
+
+# 2. Login com senha errada
+dados_login 'senha-incorreta' | curl -sS -i "$API/login" \
+  -H 'Content-Type: application/json' --data-binary @-
+unset SENHA_TESTE EMAIL_TESTE
+
+# 3. POST sem token
+curl -sS -i "$API/projetos" -H 'Content-Type: application/json' \
+  -d '{"nome":"Teste da tranca","ano":2026}'
+
+# 4. POST com token
+curl -sS "$API/projetos" -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' -d '{"nome":"Teste da tranca","ano":2026}' \
+  -o "$RESPOSTA" -w 'HTTP %{http_code}\n'
+cat "$RESPOSTA"
+ID=$(jq -er '.id' "$RESPOSTA")
+rm -f "$RESPOSTA"
+
+# 5. PUT com token
+curl -sS -i -X PUT "$API/projetos/$ID" -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' -d '{"nome":"Teste da tranca editado","ano":2026}'
+
+# 6. DELETE sem token
+curl -sS -i -X DELETE "$API/projetos/$ID"
+
+# 7. GET público sem token
+curl -sS -i "$API/projetos"
+
+# Limpeza do registro temporário
+curl -sS -i -X DELETE "$API/projetos/$ID" -H "Authorization: Bearer $TOKEN"
+```
+
+Respostas observadas. O JWT foi ocultado e o GET mostra apenas o projeto
+criado para o teste.
+
+| Curl | HTTP | Corpo |
+| --- | --- | --- |
+| 1. Login correto | 200 | `{"token":"[omitido]"}` |
+| 2. Login errado | 401 | `{"erro":"Email ou senha invalidos"}` |
+| 3. POST sem token | 401 | `{"erro":"Token ausente"}` |
+| 4. POST com token | 201 | `{"id":5}` |
+| 5. PUT com token | 200 | `{"mensagem":"Projeto atualizado."}` |
+| 6. DELETE sem token | 401 | `{"erro":"Token ausente"}` |
+| 7. GET público sem token | 200 | `{"id":5,"nome":"Teste da tranca editado","descricao":"","tecnologias":"","link_github":null,"ano":2026}` |
+
+O DELETE com token confirmou a remoção com HTTP 204. O login com e-mail
+inexistente recebeu o mesmo HTTP 401 e corpo que o login com senha incorreta.
+
+#### Escritas no catálogo
+
+A criação e a edição recebem `nome` e `categoria` obrigatórios. `descricao` e
+`ano_criacao` são opcionais. O status padrão é `ativo`. Use `inativo` para
+ocultar uma tecnologia nas leituras públicas. O PUT substitui os campos.
+
+```bash
+curl -sS -i "$API/tecnologias" -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"nome":"Tecnologia de teste","categoria":"Backend","ano_criacao":2010}'
+# Use o id retornado pelo POST
+read -rp 'Id da tecnologia de teste: ' TEC_ID
+curl -sS -i -X PUT "$API/tecnologias/$TEC_ID" -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"nome":"Tecnologia de teste editada","categoria":"Backend","ano_criacao":2010,"status":"inativo"}'
+curl -sS -i -X DELETE "$API/tecnologias/$TEC_ID" -H "Authorization: Bearer $TOKEN"
+unset TOKEN TEC_ID ID
+```
+
+No banco de teste, POST devolveu HTTP 201 com `{"id":7}`, PUT devolveu HTTP 200
+com `{"mensagem":"Tecnologia atualizada."}` e DELETE devolveu HTTP 204 sem corpo.
+Os três pedidos sem o cabeçalho Bearer devolveram HTTP 401 com
+`{"erro":"Token ausente"}`. Após o PUT para `inativo`, o item sumiu da lista
+pública e o GET por id devolveu 404. A segunda exclusão devolveu 404.
+
 ### Aula 24: a tranca
 
 A senha é armazenada como hash bcrypt. O login devolve um token com validade de duas horas.
-POST, PUT e DELETE de projetos exigem `Authorization: Bearer` com esse token.
+Escolhi duas horas para permitir o uso da gestão durante a aula e limitar por quanto tempo um token exposto funciona.
+Uma mensagem única para e-mail inexistente e senha incorreta evita revelar, pela resposta do login, quais e-mails estão cadastrados.
+POST, PUT e DELETE de projetos e tecnologias exigem `Authorization: Bearer` com esse token.
 As leituras públicas continuam disponíveis; a listagem com `?todos=1` exige login.
 
 Para criar a tabela e o usuário de Gustavo Maciel, na raiz do repositório:
@@ -735,7 +844,7 @@ cd api-node
 npm install
 read -rp 'Email de acesso de Gustavo Maciel: ' EMAIL_GUSTAVO
 read -rsp 'Senha para o acesso de Gustavo Maciel: ' SENHA_GUSTAVO; echo
-node criar-usuario.js "$EMAIL_GUSTAVO" "$SENHA_GUSTAVO"
+NEW_USER_EMAIL="$EMAIL_GUSTAVO" NEW_USER_PASSWORD="$SENHA_GUSTAVO" node criar-usuario.js
 unset SENHA_GUSTAVO EMAIL_GUSTAVO
 npm start
 ```
@@ -755,7 +864,16 @@ curl -i http://localhost:3000/api/projetos?todos=1 -H "Authorization: Bearer $TO
 ```
 
 `npm test` dentro de `api-node` verifica login, token ausente, inválido e expirado,
-bloqueio das três rotas de escrita e manutenção das leituras públicas usando um banco simulado.
+bloqueio das escritas de projetos e tecnologias e manutenção das leituras públicas
+usando um banco simulado. Os [sete curls da tranca](#sete-curls-da-tranca) registram
+as respostas com MariaDB real.
+
+#### Limites da API
+
+- A API ainda não revoga tokens individualmente. Sair pela gestão apaga o token
+  do navegador, e o JWT emitido permanece válido até expirar.
+- Todas as contas autenticadas têm a mesma permissão de escrita. A API ainda não
+  separa permissões por perfil ou pelo dono do registro.
 
 ### Aula 25: Portfólio em React
 
